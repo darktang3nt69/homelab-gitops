@@ -25,7 +25,11 @@ spec:
   source:
     repoURL: https://helm.otwld.com
     chart: velero-ui
-    targetRevision: "*"    # latest stable
+    # pinned: "*" floated onto a chart version that added a required
+    # secretPassPhrase field with no default, breaking manifest
+    # generation entirely (ArgoCD couldn't even render it) — bump
+    # deliberately, not via tag drift
+    targetRevision: "1.1.0"
     helm:
       values: |
         # ── Velero Connection ──────────────────────────────────────────────────
@@ -33,6 +37,17 @@ spec:
         # No direct Velero connection needed — reads CRDs from k8s API
         velero:
           namespace: velero   # namespace where Velero is installed
+
+        # ── General ───────────────────────────────────────────────────────────
+        # encrypts repository credentials in velero-ui's own state — not a
+        # Vault secret since Vault is currently down; plain k8s secret
+        # created manually: velero-ui-secret-passphrase/passphrase
+        configuration:
+          general:
+            secretPassPhrase:
+              useSecret: true
+              existingSecret: velero-ui-secret-passphrase
+              key: passphrase
 
         # ── Authentication ────────────────────────────────────────────────────
         # Built-in auth with username/password
