@@ -1,5 +1,5 @@
 # =============================================================================
-# Longhorn Settings — backup coverage
+# Longhorn Settings — backup coverage + rebuild concurrency
 # =============================================================================
 # allow-recurring-job-while-volume-detached: default is false, which means
 # the daily backup RecurringJob silently skips any volume whose pod isn't
@@ -13,3 +13,20 @@ metadata:
   name: allow-recurring-job-while-volume-detached
   namespace: longhorn-system
 value: "true"
+---
+# =============================================================================
+# concurrent-replica-rebuild-per-node-limit: default is 5, far too permissive
+# for hephaestus (small ARM SBC). On 2026-11-17, loki's replica rebuild ran
+# for 11 days and, combined with normal pod load, spiked hephaestus's load
+# average past 10 -- CPU-starved it badly enough that kubelet stopped
+# heartbeating (NodeNotReady for ~42min), looking identical to a crash from
+# the outside even though the node never actually went down. 1 forces
+# rebuilds to run strictly sequentially per node instead of up to 5 at once,
+# trading rebuild speed for not starving the node doing them.
+# =============================================================================
+apiVersion: longhorn.io/v1beta2
+kind: Setting
+metadata:
+  name: concurrent-replica-rebuild-per-node-limit
+  namespace: longhorn-system
+value: "1"

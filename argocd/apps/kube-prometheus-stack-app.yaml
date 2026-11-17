@@ -132,8 +132,14 @@ spec:
                 memory: 1.5Gi
                 cpu: 800m
 
+            # moved off hephaestus 2026-11-17: hephaestus went NodeNotReady for
+            # ~42min (CPU-starved by a Longhorn rebuild) and Prometheus/
+            # Alertmanager, both running ON hephaestus at the time, could not
+            # reliably alert on hephaestus's own failure -- classic "monitoring
+            # hosted on the thing it monitors" blind spot. thor is the more
+            # stable node and already tolerates control-plane taint below.
             nodeSelector:
-              kubernetes.io/hostname: hephaestus
+              kubernetes.io/hostname: thor
 
             tolerations:
               - key: node-role.kubernetes.io/control-plane
@@ -162,8 +168,9 @@ spec:
                     requests:
                       storage: 2Gi
 
+            # moved off hephaestus 2026-11-17, same reason as prometheus above
             nodeSelector:
-              kubernetes.io/hostname: hephaestus
+              kubernetes.io/hostname: thor
 
             tolerations:
               - key: node-role.kubernetes.io/control-plane
