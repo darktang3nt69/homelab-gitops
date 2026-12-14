@@ -56,7 +56,7 @@ spec:
         # reads BASIC_AUTH_ENABLED/BASIC_AUTH_USERNAME/BASIC_AUTH_PASSWORD
         # directly, wired via the chart's generic env: list.
         # Secret velero-ui-credentials must exist before sync, keys:
-        # VELERO_UI_USERNAME, VELERO_UI_PASSWORD
+        # BASIC_AUTH_USERNAME, BASIC_AUTH_PASSWORD
         env:
           - name: BASIC_AUTH_ENABLED
             value: "true"
@@ -64,12 +64,12 @@ spec:
             valueFrom:
               secretKeyRef:
                 name: velero-ui-credentials
-                key: VELERO_UI_USERNAME
+                key: BASIC_AUTH_USERNAME
           - name: BASIC_AUTH_PASSWORD
             valueFrom:
               secretKeyRef:
                 name: velero-ui-credentials
-                key: VELERO_UI_PASSWORD
+                key: BASIC_AUTH_PASSWORD
 
         # ── Resources ─────────────────────────────────────────────────────────
         resources:
