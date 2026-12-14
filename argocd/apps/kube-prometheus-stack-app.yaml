@@ -126,14 +126,16 @@ spec:
                 memory: 512Mi
                 cpu: 200m
               limits:
-                # bumped from 1Gi/500m: steady-state usage was already at
-                # 904Mi (88% of limit) and hitting CPUThrottlingHigh
-                # (25-32%) repeatedly
-                # bumped again 2026-12-14: 1.5Gi wasn't enough headroom
-                # either -- steady-state crept back to 1380Mi (90%) and WAL
-                # replay after an OOMKill briefly exceeds that further,
-                # causing a 37x OOMKilled loop over 9h
-                memory: 2.5Gi
+                # 2026-12-14: the real problem wasn't the limit, it was two
+                # runaway metrics (longhorn rate-limiter + hubble port
+                # distribution) eating ~186k of ~200k head series -- fixed
+                # via metricRelabelings drop + sampleLimit circuit breakers
+                # on their ServiceMonitors (see infrastructure/longhorn and
+                # infrastructure/cilium). Steady-state after the fix is
+                # ~664Mi/44m, so the 2.5Gi bump from the OOM crisis is now
+                # way oversized -- lowered to 1.25Gi (~2x headroom for
+                # compaction spikes) rather than leaving dead slack.
+                memory: 1.25Gi
                 cpu: 800m
 
             # moved off hephaestus 2026-11-17: hephaestus went NodeNotReady for
