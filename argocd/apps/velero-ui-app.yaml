@@ -50,13 +50,26 @@ spec:
               key: passphrase
 
         # ── Authentication ────────────────────────────────────────────────────
-        # Built-in auth with username/password
-        # Credentials from Vault via ESO
-        auth:
-          enabled: true
-          # secret must exist before sync
-          # contains: VELERO_UI_USERNAME, VELERO_UI_PASSWORD
-          existingSecret: velero-ui-credentials
+        # Chart has no dedicated "auth.existingSecret" key (confirmed against
+        # chart docs — that key was silently ignored, producing zero
+        # BASIC_AUTH_* env vars and crashlooping the app). The app itself
+        # reads BASIC_AUTH_ENABLED/BASIC_AUTH_USERNAME/BASIC_AUTH_PASSWORD
+        # directly, wired via the chart's generic env: list.
+        # Secret velero-ui-credentials must exist before sync, keys:
+        # VELERO_UI_USERNAME, VELERO_UI_PASSWORD
+        env:
+          - name: BASIC_AUTH_ENABLED
+            value: "true"
+          - name: BASIC_AUTH_USERNAME
+            valueFrom:
+              secretKeyRef:
+                name: velero-ui-credentials
+                key: VELERO_UI_USERNAME
+          - name: BASIC_AUTH_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: velero-ui-credentials
+                key: VELERO_UI_PASSWORD
 
         # ── Resources ─────────────────────────────────────────────────────────
         resources:
