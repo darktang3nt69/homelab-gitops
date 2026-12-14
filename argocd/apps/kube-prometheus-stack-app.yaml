@@ -129,7 +129,11 @@ spec:
                 # bumped from 1Gi/500m: steady-state usage was already at
                 # 904Mi (88% of limit) and hitting CPUThrottlingHigh
                 # (25-32%) repeatedly
-                memory: 1.5Gi
+                # bumped again 2026-12-14: 1.5Gi wasn't enough headroom
+                # either -- steady-state crept back to 1380Mi (90%) and WAL
+                # replay after an OOMKill briefly exceeds that further,
+                # causing a 37x OOMKilled loop over 9h
+                memory: 2.5Gi
                 cpu: 800m
 
             # moved off hephaestus 2026-11-17: hephaestus went NodeNotReady for
