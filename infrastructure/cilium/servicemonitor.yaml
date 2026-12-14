@@ -24,6 +24,11 @@ spec:
     - port: hubble-metrics
       path: /metrics
       interval: 30s
+      # hard circuit breaker: healthy baseline per pod is ~300-600 samples.
+      # 5k is ~10x that -- if any metric explodes again (same class as the
+      # port-distribution incident below), Prometheus rejects that whole
+      # scrape instead of silently ingesting tens of thousands of series.
+      sampleLimit: 5000
       metricRelabelings:
         # hubble_port_distribution_total was ~42k of ~200k total head
         # series cluster-wide (tracks individual src/dst port pairs --

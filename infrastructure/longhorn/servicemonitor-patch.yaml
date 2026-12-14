@@ -23,6 +23,11 @@ spec:
     - port: manager
       path: /metrics
       interval: 30s
+      # hard circuit breaker: healthy baseline per pod is ~3-6k samples.
+      # 20k is ~4x that -- if any metric explodes again (same class as
+      # the rate-limiter incident below), Prometheus rejects that whole
+      # scrape instead of silently ingesting six figures of series.
+      sampleLimit: 20000
       metricRelabelings:
         # longhorn_rest_client_rate_limiter_latency_seconds_* alone was
         # ~144k of ~200k total head series cluster-wide (internal REST

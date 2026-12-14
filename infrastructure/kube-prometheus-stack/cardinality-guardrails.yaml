@@ -1,0 +1,65 @@
+---
+# =============================================================================
+# Cardinality / OOM Guardrails — Alert Rules
+# =============================================================================
+# 2026-12-14 incident: longhorn_rest_client_rate_limiter_latency_seconds_*
+# and hubble_port_distribution_total silently grew to ~186k of ~200k total
+# head series. That pinned Prometheus's CPU limit and pushed memory past
+# every bump we gave it, and crucially every OOMKill interrupted WAL replay
+# before a checkpoint could truncate it -- so the WAL itself grew to 2133
+# segments and each restart took hours just to replay. Nothing alerted on
+# any of this; it was only caught by a manual health sweep.
+#
+# These rules are the early-warning layer so the next runaway metric (or
+# any other memory leak) pages before it reaches OOM, and so a sampleLimit
+# trip (the hard circuit breaker added on the longhorn/hubble ServiceMonitors)
+# is itself visible instead of silently dropping data.
+# =============================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cardinality-guardrails
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: cardinality-guardrails
+      rules:
+        - alert: PrometheusHeadSeriesTooHigh
+          expr: prometheus_tsdb_head_series > 250000
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Prometheus head series above 250k"
+            description: "{{ $value }} head series for 10+ minutes. Healthy baseline after the 2026-12-14 cardinality fix is ~5-10k on top of normal apiserver/kubelet/etcd system overhead. Check `topk(10, count by (__name__)({__name__=~\".+\"}))` for the new offender."
+
+        - alert: PrometheusScrapeSampleLimitHit
+          expr: increase(prometheus_target_scrapes_exceeded_sample_limit_total[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "A Prometheus scrape target hit its sampleLimit"
+            description: "A scrape was rejected for exceeding sampleLimit on {{ $labels.job }} ({{ $labels.instance }}) -- a metric on that target has started exploding in cardinality. That scrape's data was dropped entirely (not partially stored), so this needs a look even though nothing else is currently on fire."
+
+        - alert: ContainerMemoryNearLimit
+          expr: |
+            (container_memory_working_set_bytes{container!="", container!="POD"}
+              / on(container, pod, namespace) kube_pod_container_resource_limits{resource="memory"}) > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) memory near limit"
+            description: "At {{ $value | humanizePercentage }} of its memory limit for 15+ minutes. Catch this before it OOMKills, not after -- repeated OOMKills on a stateful workload (Prometheus, Redis, etc.) can corrupt or bloat on-disk state, not just cause a restart."
+
+        - alert: ContainerOOMKilledRecently
+          expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOMKilled"
+            description: "Last termination reason was OOMKilled. A one-off is usually fine; a repeat offender (check restart count) likely needs a resource bump or a cardinality/leak investigation, not another bump."
