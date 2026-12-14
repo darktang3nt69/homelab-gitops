@@ -24,4 +24,13 @@ spec:
     - port: hubble-metrics
       path: /metrics
       interval: 30s
+      metricRelabelings:
+        # hubble_port_distribution_total was ~42k of ~200k total head
+        # series cluster-wide (tracks individual src/dst port pairs --
+        # explodes with ephemeral ports by design). Contributed to the
+        # Prometheus OOMKill/WAL-bloat cycle; not operationally useful
+        # at that cardinality -- drop it.
+        - sourceLabels: [__name__]
+          regex: hubble_port_distribution_total
+          action: drop
 

@@ -23,3 +23,12 @@ spec:
     - port: manager
       path: /metrics
       interval: 30s
+      metricRelabelings:
+        # longhorn_rest_client_rate_limiter_latency_seconds_* alone was
+        # ~144k of ~200k total head series cluster-wide (internal REST
+        # client latency histogram, high-cardinality label), the real
+        # driver behind Prometheus's repeated OOMKill/WAL-bloat cycle.
+        # Not operationally useful at that cardinality -- drop it.
+        - sourceLabels: [__name__]
+          regex: longhorn_rest_client_rate_limiter_latency_seconds_.*
+          action: drop
