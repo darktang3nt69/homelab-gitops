@@ -51,6 +51,18 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: metallb-system
+  # 2026-12-16: bgppeers.metallb.io's conversion webhook caBundle keeps
+  # flapping Synced<->OutOfSync -- the chart bakes in a static caBundle at
+  # release time, but metallb-webhook-cert gets regenerated live by
+  # metallb's own cert controller, so ArgoCD and metallb fight over the
+  # field every sync cycle. Ignore it, same fix as cert-manager-injected
+  # CRDs.
+  ignoreDifferences:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      name: bgppeers.metallb.io
+      jsonPointers:
+        - /spec/conversion/webhook/clientConfig/caBundle
   syncPolicy:
     automated:
       prune: true
