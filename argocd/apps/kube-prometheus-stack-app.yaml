@@ -135,7 +135,10 @@ spec:
                 # ~664Mi/44m, so the 2.5Gi bump from the OOM crisis is now
                 # way oversized -- lowered to 1.25Gi (~2x headroom for
                 # compaction spikes) rather than leaving dead slack.
-                memory: 1.25Gi
+                # 2026-12-16: steady-state head series grew again to ~281k
+                # (was hitting 1203Mi/1280Mi, 94%) -- bumped to 2Gi. Re-check
+                # ServiceMonitor relabelings if this creeps toward 2Gi too.
+                memory: 2Gi
                 cpu: 800m
 
             # moved off hephaestus 2026-11-17: hephaestus went NodeNotReady for

@@ -27,13 +27,19 @@ spec:
     - name: cardinality-guardrails
       rules:
         - alert: PrometheusHeadSeriesTooHigh
-          expr: prometheus_tsdb_head_series > 250000
+          # 2026-12-16: raised 250k -> 320k. At 281k, topk(__name__) showed
+          # no rogue metric -- top offenders are all core apiserver/etcd
+          # histogram buckets (apiserver_request_duration_seconds_bucket,
+          # etcd_request_duration_seconds_bucket, etc), i.e. real system
+          # overhead, not a leak. The 250k figure underestimated that
+          # overhead. Re-check topk if this fires again above 320k.
+          expr: prometheus_tsdb_head_series > 320000
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "Prometheus head series above 250k"
-            description: "{{ $value }} head series for 10+ minutes. Healthy baseline after the 2026-12-14 cardinality fix is ~5-10k on top of normal apiserver/kubelet/etcd system overhead. Check `topk(10, count by (__name__)({__name__=~\".+\"}))` for the new offender."
+            summary: "Prometheus head series above 320k"
+            description: "{{ $value }} head series for 10+ minutes. Check `topk(10, count by (__name__)({__name__=~\".+\"}))` for the offender."
 
         - alert: PrometheusScrapeSampleLimitHit
           expr: increase(prometheus_target_scrapes_exceeded_sample_limit_total[15m]) > 0
