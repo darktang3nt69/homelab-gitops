@@ -7,24 +7,15 @@ ONCE after ArgoCD deploys the Vault Helm chart.
 
 ## Prerequisites
 
-Before ArgoCD syncs vault-app.yaml, create the AWS KMS secret manually:
+2026-12-18: no AWS prerequisite anymore. Auto-unseal is Shamir +
+the vault-unsealer sidecar in vault-app.yaml, which reads 3 key shares
+from the vault-unseal-keys SealedSecret (infrastructure/vault/sealed-secret.yaml).
+That secret is created by Step 2 below, not before ArgoCD syncs.
 
-```bash
-# Create AWS KMS credentials secret
-# Replace values with your actual AWS credentials
-kubectl create secret generic vault-kms-credentials \
-  --from-literal=AWS_ACCESS_KEY_ID=<YOUR_ACCESS_KEY> \
-  --from-literal=AWS_SECRET_ACCESS_KEY=<YOUR_SECRET_KEY> \
-  --from-literal=KMS_KEY_ID=<YOUR_KMS_KEY_ID> \
-  --from-literal=AWS_REGION=us-east-1 \
-  -n security
-
-# Verify secret created
-kubectl get secret vault-kms-credentials -n security
-```
-
-> This is the ONLY secret ever stored outside Vault.
-> Everything else goes INTO Vault and out via ESO.
+(Previously required creating a vault-kms-credentials secret with AWS
+KMS creds before first sync. Dropped after the AWS account became
+unreachable and the KMS key died -- see git log for
+argocd/apps/vault-app.yaml around 2026-12-18.)
 
 ---
 
@@ -49,19 +40,29 @@ kubectl exec -it vault-0 -n security -- vault operator init \
 
 # CRITICAL: Save vault-init.json somewhere safe (password manager, printed)
 # This file contains:
-#   - 5 unseal keys (need 3 of 5 to unseal manually if KMS fails)
+#   - 5 unseal keys (3-of-5 threshold)
 #   - root token (initial admin access)
 # NEVER commit this file to Git
 cat vault-init.json
 ```
 
-With AWS KMS auto-unseal, Vault unseals automatically after init.
-Verify:
+Unseal manually this one time (3 of the 5 keys):
+
+```bash
+kubectl exec -it vault-0 -n security -- vault operator unseal <key1>
+kubectl exec -it vault-0 -n security -- vault operator unseal <key2>
+kubectl exec -it vault-0 -n security -- vault operator unseal <key3>
+```
+
+Then create the vault-unseal-keys SealedSecret so every future pod
+restart auto-unseals without manual steps (see sample at
+infrastructure/vault/sealed-secret.yaml -- reseal with kubeseal using
+3 of your own 5 keys as key1/key2/key3, same way the existing one was made):
 
 ```bash
 kubectl exec -it vault-0 -n security -- vault status
 # Initialized: true
-# Sealed:      false   ← KMS auto-unsealed ✅
+# Sealed:      false   ← unsealed by the vault-unsealer sidecar ✅
 ```
 
 ---
