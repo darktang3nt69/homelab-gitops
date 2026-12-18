@@ -3,7 +3,11 @@
 # Vault — ArgoCD Application
 # =============================================================================
 # HashiCorp Vault in HA Raft mode
-# Auto-unseal: AWS KMS (ap-south-1)
+# Auto-unseal: Shamir, unsealed on every pod start by the vault-unsealer
+# sidecar below reading key shares from a sealed-secrets-managed Secret
+# -- replaces AWS KMS (2026-12-18: AWS account's unreachable, key dead,
+# nothing in vault is actually depended on anymore so re-init'd fresh
+# instead of fighting a seal migration that itself needed AWS to run).
 # Storage: Longhorn PVC (5GB on HDD)
 # Auth: Kubernetes ServiceAccount tokens
 # Secrets: via External Secrets Operator
@@ -63,26 +67,6 @@ spec:
               memory: 512Mi
               cpu: 500m
 
-          # ── AWS KMS Auto-Unseal Credentials ──────────────────────────────
-          # All values come from vault-kms-credentials secret
-          # Secret must exist in security namespace BEFORE ArgoCD syncs
-          # Create with: kubectl create secret generic vault-kms-credentials
-          # See infrastructure/vault/VAULT-SETUP.md for full command
-          # Nothing sensitive is hardcoded here or in Git
-          extraSecretEnvironmentVars:
-            - envName: AWS_ACCESS_KEY_ID
-              secretName: vault-kms-credentials
-              secretKey: AWS_ACCESS_KEY_ID
-            - envName: AWS_SECRET_ACCESS_KEY
-              secretName: vault-kms-credentials
-              secretKey: AWS_SECRET_ACCESS_KEY
-            - envName: VAULT_AWSKMS_SEAL_KEY_ID
-              secretName: vault-kms-credentials
-              secretKey: KMS_KEY_ID
-            - envName: AWS_REGION
-              secretName: vault-kms-credentials
-              secretKey: AWS_REGION
-
           # ── HA Raft Mode ─────────────────────────────────────────────────
           ha:
             enabled: true
@@ -112,13 +96,9 @@ spec:
                   node_id = "vault-0"
                 }
 
-                # AWS KMS auto-unseal
-                # kms_key_id read from VAULT_AWSKMS_SEAL_KEY_ID env var
-                # region read from AWS_REGION env var
-                # Nothing hardcoded — all from vault-kms-credentials secret
-                seal "awskms" {
-                  region = "ap-south-1"
-                }
+                # No seal stanza = Shamir (the built-in default). Unsealed
+                # automatically on every pod start by the vault-unsealer
+                # sidecar container below, not by this config.
 
                 # register with k8s for health checks + pod readiness
                 service_registration "kubernetes" {}
