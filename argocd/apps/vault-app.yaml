@@ -103,6 +103,46 @@ spec:
                 # register with k8s for health checks + pod readiness
                 service_registration "kubernetes" {}
 
+          # ── Auto-Unseal Sidecar ──────────────────────────────────────────
+          # Shamir has no built-in auto-unseal, so this polls vault's own
+          # API every 5s and feeds it the 3 threshold key shares (from the
+          # vault-unseal-keys SealedSecret) whenever it's sealed -- covers
+          # every pod start/restart without manual intervention or an
+          # external KMS.
+          volumes:
+            - name: vault-unseal-keys
+              secret:
+                secretName: vault-unseal-keys
+
+          extraContainers:
+            - name: vault-unsealer
+              image: curlimages/curl:8.11.1
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 50m
+                  memory: 32Mi
+              volumeMounts:
+                - name: vault-unseal-keys
+                  mountPath: /unseal-keys
+                  readOnly: true
+              command:
+                - sh
+                - -c
+                - |
+                  while true; do
+                    sleep 5
+                    SEALED=$(curl -s http://127.0.0.1:8200/v1/sys/seal-status | grep -o '"sealed":[a-z]*' | cut -d: -f2)
+                    if [ "$SEALED" = "true" ]; then
+                      for f in /unseal-keys/key1 /unseal-keys/key2 /unseal-keys/key3; do
+                        KEY=$(cat "$f")
+                        curl -s -X PUT -d "{\"key\":\"$KEY\"}" http://127.0.0.1:8200/v1/sys/unseal >/dev/null
+                      done
+                    fi
+                  done
+
           # ── Persistent Storage ───────────────────────────────────────────
           dataStorage:
             enabled: true
