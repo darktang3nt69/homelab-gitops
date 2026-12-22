@@ -7,7 +7,7 @@
 #
 # Separate Application (wave 3) so the freshrss namespace exists
 # (created by the freshrss Helm app at wave 2) before this HTTPRoute
-# is applied. Mirrors tracearr-httproute-app.yaml's pattern.
+# is applied.
 # =============================================================================
 apiVersion: argoproj.io/v1alpha1
 kind: Application
