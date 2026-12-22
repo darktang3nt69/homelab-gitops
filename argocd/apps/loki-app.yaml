@@ -65,6 +65,26 @@ spec:
         singleBinary:
           replicas: 1
 
+          # Loki 3.5 panics on a corrupt local index file (power loss). Set
+          # aside files without the TSDB magic; the chunks themselves are in S3.
+          # ponytail: header check only, add a CRC check if one slips through.
+          initContainers:
+            - name: quarantine-corrupt-index
+              image: busybox:1.37
+              command:
+                - sh
+                - -c
+                - |
+                  cd /var/loki
+                  find tsdb-shipper-active/multitenant -type f -name '*.tsdb' 2>/dev/null | while read -r f; do
+                    if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" != "baaad700" ]; then
+                      mkdir -p corrupt-index && mv "$f" corrupt-index/ && echo "quarantined $f"
+                    fi
+                  done
+              volumeMounts:
+                - name: storage
+                  mountPath: /var/loki
+
           # inject credentials via AWS standard env vars
           # Loki S3 client reads these automatically
           extraEnv:

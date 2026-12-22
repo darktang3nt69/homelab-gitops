@@ -18,8 +18,10 @@ spec:
       labels:
         app.kubernetes.io/name: flaresolverr
     spec:
+      # Keep off thor: at a 512Mi limit Chromium thrashed the page cache at
+      # ~150MB/s on etcd's SSD, which crashed k3s.
       nodeSelector:
-        kubernetes.io/hostname: thor
+        kubernetes.io/hostname: hephaestus
       containers:
         - name: flaresolverr
           image: ghcr.io/flaresolverr/flaresolverr:latest
@@ -35,10 +37,10 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 500m
               memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
           livenessProbe:
             httpGet:
               path: /health
