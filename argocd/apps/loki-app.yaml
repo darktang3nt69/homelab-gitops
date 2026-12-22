@@ -66,7 +66,7 @@ spec:
           replicas: 1
 
           # Loki 3.5 panics on a corrupt local index file (power loss). Set
-          # aside files without the TSDB magic; the chunks themselves are in S3.
+          # aside index/WAL files with a bad header; the chunks are in S3.
           # ponytail: header check only, add a CRC check if one slips through.
           initContainers:
             - name: quarantine-corrupt-index
@@ -80,6 +80,12 @@ spec:
                     if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" != "baaad700" ]; then
                       mkdir -p corrupt-index && mv "$f" corrupt-index/ && echo "quarantined $f"
                     fi
+                  done
+                  find tsdb-shipper-active/wal -type f -size +0 2>/dev/null | while read -r f; do
+                    case "$(head -c 1 "$f" | od -An -tx1 | tr -d ' \n')" in
+                      0[1-4]|09|0[abc]|1[1-4]) ;; # valid WAL record type
+                      *) mkdir -p corrupt-index && mv "$f" "corrupt-index/wal-$(basename "$(dirname "$f")")-$(basename "$f")" && echo "quarantined $f" ;;
+                    esac
                   done
               volumeMounts:
                 - name: storage
