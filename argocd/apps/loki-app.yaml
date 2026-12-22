@@ -82,10 +82,15 @@ spec:
                     fi
                   done
                   find tsdb-shipper-active/wal -type f -size +0 2>/dev/null | while read -r f; do
-                    case "$(head -c 1 "$f" | od -An -tx1 | tr -d ' \n')" in
-                      0[1-4]|09|0[abc]|1[1-4]) ;; # valid WAL record type
-                      *) mkdir -p corrupt-index && mv "$f" "corrupt-index/wal-$(basename "$(dirname "$f")")-$(basename "$f")" && echo "quarantined $f" ;;
+                    # first record: type byte (full/first, maybe compressed) + nonzero length
+                    case "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" in
+                      ??0000) bad=1 ;;
+                      0[129a]????|1[12]????) bad= ;;
+                      *) bad=1 ;;
                     esac
+                    if [ -n "$bad" ]; then
+                      mkdir -p corrupt-index && mv "$f" "corrupt-index/wal-$(basename "$(dirname "$f")")-$(basename "$f")" && echo "quarantined $f"
+                    fi
                   done
               volumeMounts:
                 - name: storage
