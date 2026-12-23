@@ -165,6 +165,13 @@ metadata:
   namespace: papra
   labels:
     app.kubernetes.io/name: papra
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Papra"
+    gethomepage.dev/description: "Document archive"
+    gethomepage.dev/group: "Apps"
+    gethomepage.dev/icon: "papra.png"
+    gethomepage.dev/href: "https://papra.k8s.darktang3nt.cloud"
 spec:
   parentRefs:
     - name: homelab-gateway
