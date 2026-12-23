@@ -20,7 +20,7 @@ Docker to your k3s cluster using:
 - ✅ Easy backup/restore with Velero
 - ✅ Automated deployment with Helm + ArgoCD
 - ✅ Non-root container (UID: 568)
-- ✅ Security scanning + Kyverno policies compliant
+- ✅ Security scanning
 
 ---
 
@@ -143,7 +143,7 @@ All configuration is managed via Helm values in [argocd/apps/freshrss-app.yaml](
 
 | Setting | Value | Notes |
 |---------|-------|-------|
-| Image | ghcr.io/linuxserver/freshrss:1.28.1 | Pinned version (Kyverno compliant) |
+| Image | ghcr.io/linuxserver/freshrss:1.28.1 | Pinned version |
 | Storage | 10Gi Longhorn | Persistent configuration |
 | User ID | 568 | Non-root user (linuxserver standard) |
 | Timezone | Asia/Kolkata | Configurable via Helm values |
@@ -319,10 +319,6 @@ kubectl patch finalizer application/freshrss -n argocd
 4. **Network Policy**: Consider adding NetworkPolicy to restrict ingress
 5. **RBAC**: Minimal ServiceAccount privileges
 6. **Data Encryption**: Enable Longhorn encryption in production
-7. **Kyverno Policies**: Compliant with:
-   - ✅ disallow-latest-tag
-   - ✅ require-non-root-user
-   - ✅ restrict-capabilities
 
 ---
 
