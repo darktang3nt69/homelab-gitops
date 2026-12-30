@@ -23,7 +23,7 @@ spec:
   source:
     repoURL: https://charts.longhorn.io
     chart: longhorn
-    targetRevision: 1.8.1
+    targetRevision: 1.9.2
     helm:
       values: |
         defaultSettings:
@@ -47,6 +47,17 @@ spec:
 
           # take snapshot before upgrading volumes
           upgradeChecker: false   # disable phone-home upgrade checks
+
+          # upgrade running volumes' engines automatically, one at a time
+          concurrentAutomaticEngineUpgradePerNodeLimit: 1
+
+        # the pre-upgrade hook job does not work under ArgoCD
+        preUpgradeChecker:
+          jobEnabled: false
+
+        # 1.12+ adds NetworkPolicies that would block Istio ambient (HBONE 15008)
+        networkPolicies:
+          restrictInternalTraffic: false
 
         persistence:
           # make Longhorn the default storage class
