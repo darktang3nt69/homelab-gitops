@@ -148,7 +148,7 @@ spec:
   source:
     repoURL: https://blob.istio.io/istio-release/charts
     chart: cni
-    targetRevision: 1.31.6
+    targetRevision: 1.32.2
     helm:
       values: |
         # ambient mode
@@ -206,7 +206,7 @@ spec:
   source:
     repoURL: https://blob.istio.io/istio-release/charts
     chart: ztunnel
-    targetRevision: 1.31.6
+    targetRevision: 1.32.2
     helm:
       values: |
         tolerations:
