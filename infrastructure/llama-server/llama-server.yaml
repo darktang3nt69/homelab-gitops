@@ -101,7 +101,7 @@ spec:
             - --port
             - "8080"
             - --ctx-size
-            - "8192"
+            - "16384"
             - --parallel
             - "1"
             - --threads
