@@ -1,0 +1,189 @@
+---
+# Model cache. local-path on purpose: the file can be downloaded again, so it
+# should not cost Longhorn replicas or backups.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llama-models
+  namespace: ai
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-server
+  namespace: ai
+  labels:
+    app.kubernetes.io/name: llama-server
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: llama-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: llama-server
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: thor
+      runtimeClassName: nvidia
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        # To change model: update FILE, URL and SHA256 here, plus --model and
+        # --alias below. The old file stays on the volume until deleted.
+        - name: fetch-model
+          image: curlimages/curl:8.17.0
+          env:
+            - name: FILE
+              value: "Qwen3.5-4B-Q4_K_M.gguf"
+            - name: URL
+              value: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+            - name: SHA256
+              value: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              cd /models
+              if [ -f "$FILE" ]; then echo "$FILE already present"; exit 0; fi
+              # -C - resumes a partial download after a restart
+              curl -fL --retry 5 -C - -o "$FILE.part" "$URL"
+              if ! echo "$SHA256  $FILE.part" | sha256sum -c -; then
+                rm -f "$FILE.part"
+                exit 1
+              fi
+              mv "$FILE.part" "$FILE"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: models
+              mountPath: /models
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 1000m
+              memory: 256Mi
+      containers:
+        - name: llama-server
+          # Vulkan, not CUDA: the CUDA image is built with CUDA 12.8 and thor's
+          # 550 driver only provides 12.4.
+          image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b13810
+          args:
+            - --model
+            - /models/Qwen3.5-4B-Q4_K_M.gguf
+            - --alias
+            - qwen3.5-4b
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --ctx-size
+            - "8192"
+            - --parallel
+            - "1"
+            - --threads
+            - "4"
+            # VRAM (MiB) left free for Jellyfin transcodes. GPU layers are
+            # chosen automatically to respect it; the rest run on CPU.
+            # Raise if transcodes fail, lower for faster replies.
+            - --fit-target
+            - "1024"
+            # Prompt cache in RAM. The default is 8192 MiB, too much for thor.
+            - --cache-ram
+            - "512"
+            # Unload the model and free VRAM after 5 idle minutes. The next
+            # request reloads it.
+            - --sleep-idle-seconds
+            - "300"
+          env:
+            - name: HOME
+              value: /tmp
+            # "graphics" mounts the NVIDIA Vulkan driver into the container
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: "compute,utility,graphics"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1536Mi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: 4000m
+              memory: 4Gi
+              nvidia.com/gpu: "1"
+          # Loading from disk can be slow; allow 5 minutes
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llama-models
+---
+# Cluster-internal only: the API has no key, so do not add an HTTPRoute
+# without also setting --api-key-file.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-server
+  namespace: ai
+  labels:
+    app.kubernetes.io/name: llama-server
+spec:
+  selector:
+    app.kubernetes.io/name: llama-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP

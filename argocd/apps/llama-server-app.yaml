@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# llama-server — ArgoCD Application
+# =============================================================================
+# Local LLM (Qwen3.5 4B) on thor's GTX 1050 Ti, OpenAI-compatible API.
+# Shares the GPU with Jellyfin through time-slicing (nvidia-device-plugin-app).
+#
+# In-cluster URL: http://llama-server.ai.svc.cluster.local:8080/v1
+# =============================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: llama-server
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/darktang3nt69/homelab-gitops
+    targetRevision: main
+    path: infrastructure/llama-server
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ai
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
