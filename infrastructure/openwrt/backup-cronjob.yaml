@@ -30,7 +30,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
-      # a wedged apk/ssh/mc step has no built-in timeout and, combined with
+      # a wedged apk/ssh/upload step has no built-in timeout and, combined with
       # concurrencyPolicy: Forbid, can block every future run indefinitely —
       # seen 2026-08-30 (job ran 8h before being killed manually)
       activeDeadlineSeconds: 900
@@ -65,9 +65,6 @@ spec:
                   apk update >/dev/null
                   apk add --no-cache openssh-client curl >/dev/null
 
-                  curl -sSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc
-                  chmod +x /usr/local/bin/mc
-
                   mkdir -p ~/.ssh
                   cp /keys/id_ed25519 ~/.ssh/id_ed25519
                   chmod 600 ~/.ssh/id_ed25519
@@ -82,8 +79,13 @@ spec:
                   $SSH "cat /tmp/$FNAME" > "/tmp/$FNAME"
                   $SSH "rm -f /tmp/$FNAME"
 
-                  mc alias set openwrt http://minio.storage:9000 "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
-                  mc cp "/tmp/$FNAME" "openwrt/openwrt-backups/$FNAME"
+                  # curl signs the S3 request itself, so no client is downloaded at
+                  # runtime (dl.min.io's mc link started returning HTTP 410).
+                  # -f makes an HTTP error fail the job.
+                  curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" \
+                    --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" \
+                    -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
+                    -T "/tmp/$FNAME" "http://minio.storage:9000/openwrt-backups/$FNAME"
                   echo "uploaded $FNAME"
               volumeMounts:
                 - name: ssh-key
