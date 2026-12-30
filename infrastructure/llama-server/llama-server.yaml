@@ -85,9 +85,12 @@ spec:
               memory: 256Mi
       containers:
         - name: llama-server
-          # Vulkan, not CUDA: the CUDA image is built with CUDA 12.8 and thor's
-          # 550 driver only provides 12.4.
-          image: ghcr.io/ggml-org/llama.cpp:server-vulkan-b13810
+          # llama.cpp b13810 built with CUDA 12.4 for this GPU, mounted from thor.
+          # The official CUDA image needs a newer driver than thor's 550. See
+          # README.md for rebuilding, and for going back to the Vulkan image.
+          image: ubuntu:22.04
+          command:
+            - /opt/llama/llama-server
           args:
             - --model
             - /models/Qwen3.5-4B-Q4_K_M.gguf
@@ -118,9 +121,10 @@ spec:
           env:
             - name: HOME
               value: /tmp
-            # "graphics" mounts the NVIDIA Vulkan driver into the container
+            - name: LD_LIBRARY_PATH
+              value: /opt/llama
             - name: NVIDIA_DRIVER_CAPABILITIES
-              value: "compute,utility,graphics"
+              value: "compute,utility"
           ports:
             - name: http
               containerPort: 8080
@@ -133,6 +137,9 @@ spec:
           volumeMounts:
             - name: models
               mountPath: /models
+              readOnly: true
+            - name: llama-bin
+              mountPath: /opt/llama
               readOnly: true
           resources:
             requests:
@@ -168,6 +175,10 @@ spec:
         - name: models
           persistentVolumeClaim:
             claimName: llama-models
+        - name: llama-bin
+          hostPath:
+            path: /opt/llama-cuda/b13810-cuda12.4
+            type: Directory
 ---
 # Cluster-internal only: the API has no key, so do not add an HTTPRoute
 # without also setting --api-key-file.
