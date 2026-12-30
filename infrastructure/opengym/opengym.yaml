@@ -48,9 +48,9 @@ spec:
               value: https://opengym.darktang3nt.cloud
             - name: FIRST_USER_ADMIN
               value: "1"
-            # ponytail: open signup until the first (admin) profile exists, then set "1"
+            # New people need an invite code from the admin dashboard.
             - name: INVITE_ONLY
-              value: "0"
+              value: "1"
             - name: ALLOW_GUEST
               value: "0"
             # Safe because the NetworkPolicy below keeps port 3000 private to this pod.
