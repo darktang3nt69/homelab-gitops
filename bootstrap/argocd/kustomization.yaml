@@ -1,0 +1,41 @@
+# ArgoCD itself. Not synced by ArgoCD: apply by hand to install or upgrade.
+#   kubectl apply -n argocd --server-side --force-conflicts -k bootstrap/argocd
+# To upgrade, change the version below, one minor version at a time.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+patches:
+  # These ConfigMaps belong to infrastructure/argocd (synced by argocd-config).
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-cm}
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-rbac-cm}
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: argocd-cmd-params-cm}
+  # Local changes carried over from the running install.
+  - target: {kind: Deployment, name: argocd-repo-server}
+    patch: |
+      - {op: add, path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds, value: 10}
+  - target: {kind: Service, name: argocd-server}
+    patch: |
+      - {op: replace, path: /spec/ports/1/targetPort, value: 8443}
+  - target: {kind: NetworkPolicy, name: argocd-application-controller-network-policy}
+    patch: |
+      - {op: remove, path: /spec/ingress/0/from}
+  - target: {kind: NetworkPolicy, name: argocd-notifications-controller-network-policy}
+    patch: |
+      - {op: remove, path: /spec/ingress/0/from}
+  - target: {kind: NetworkPolicy, name: argocd-repo-server-network-policy}
+    patch: |
+      - {op: remove, path: /spec/ingress/1/from}
