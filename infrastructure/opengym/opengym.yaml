@@ -183,3 +183,21 @@ spec:
               memory: 32Mi
             limits:
               memory: 128Mi
+---
+# Cilium sees kubelet probes as "world", which the policy above drops (same as tankctl).
+# Other pods carry their own identity, so port 3000 stays closed to them.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: opengym-kubelet
+  namespace: fitness
+spec:
+  endpointSelector:
+    matchLabels:
+      app: opengym
+  ingress:
+    - fromEntities: ["host", "remote-node", "world"]
+      toPorts:
+        - ports:
+            - { port: "8080", protocol: TCP }
+            - { port: "3000", protocol: TCP }
