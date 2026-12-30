@@ -79,7 +79,7 @@ spec:
         prometheus:
           enabled: true
           servicemonitor:
-            enabled: false   # enable when monitoring stack is deployed
+            enabled: true    # feeds the certificate alerts
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager

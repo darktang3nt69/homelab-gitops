@@ -5,7 +5,7 @@
 # Cluster backup and restore tool
 # Backup targets:
 #   - k8s objects (deployments, secrets, configmaps, PVCs etc)
-#   - Longhorn PVC snapshots via CSI
+#   - NOT volume data: Longhorn's own daily-backup job covers that
 # Storage: MinIO (s3.k8s.darktang3nt.cloud / velero bucket)
 # Retention: 3 days
 # Schedule: daily at 2AM
@@ -71,16 +71,14 @@ spec:
                 s3ForcePathStyle: "true"     # required for MinIO path-style URLs
                 insecureSkipTLSVerify: "true" # HTTP internally, no TLS needed
 
-          # ── Volume Snapshot Location — Longhorn CSI ──────────────────────────
-          volumeSnapshotLocation:
-            - name: default
-              provider: csi                  # use CSI snapshots for Longhorn PVCs
-
-          # ── Feature Flags ────────────────────────────────────────────────────
-          features: EnableCSI               # enable CSI snapshot support
-
           # ── Default Backup TTL ────────────────────────────────────────────────
           defaultBackupTTL: 72h             # 3 days retention
+
+        # ── Volume Snapshots ──────────────────────────────────────────────────
+        # Off: the CSI snapshot CRDs aren't installed, so every backup ended
+        # PartiallyFailed and expired ones could never be deleted. Longhorn's
+        # daily-backup job already backs up the volume data to MinIO.
+        snapshotsEnabled: false
 
         # ── Scheduled Backups ─────────────────────────────────────────────────
         schedules:
@@ -92,6 +90,7 @@ spec:
             template:
               ttl: 72h                      # 3 days retention
               storageLocation: default
+              snapshotVolumes: false
               # exclude observability data — ephemeral, recreatable
               excludedNamespaces:
                 - kube-system

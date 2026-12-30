@@ -1,0 +1,125 @@
+---
+# =============================================================================
+# Homelab — Alert Rules
+# =============================================================================
+# Covers what kube-prometheus-stack doesn't: backups, Longhorn volumes, ArgoCD
+# sync, certificates and failing disk sectors. Delivered to Discord.
+# =============================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: backups
+      rules:
+        # Not velero_backup_last_status: it reports success for backups that
+        # ended PartiallyFailed.
+        - alert: VeleroBackupTooOld
+          expr: time() - max(velero_backup_last_successful_timestamp{schedule!=""}) > 26 * 3600 or absent(velero_backup_last_successful_timestamp{schedule!=""})
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "No complete Velero backup in 26 hours"
+            description: "Run `velero backup get`: PartiallyFailed counts as a failure."
+        - alert: BackupJobTooOld
+          expr: time() - kube_cronjob_status_last_successful_time{cronjob=~".*backup.*"} > 26 * 3600
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "Backup job {{ $labels.namespace }}/{{ $labels.cronjob }} hasn't succeeded in 26 hours"
+            description: "daily-backup covers all Longhorn volume data."
+        - alert: LonghornBackupFailed
+          expr: longhorn_backup_state == 4
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn backup failed for volume {{ $labels.volume }}"
+            description: "Backup {{ $labels.backup }} is in the Error state."
+        - alert: ThorBackupTooOld
+          expr: time() - max(node_systemd_timer_last_trigger_seconds{name="thor-backup.timer"}) > 26 * 3600 or absent(node_systemd_timer_last_trigger_seconds{name="thor-backup.timer"})
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "thor's nightly copy to hephaestus isn't running"
+            description: "It's the only copy of the backups off thor's disk. Check thor-backup.timer on thor."
+    - name: longhorn
+      rules:
+        - alert: LonghornVolumeDegraded
+          expr: longhorn_volume_robustness == 2
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is missing a copy"
+            description: "Longhorn hasn't been able to rebuild a replica for an hour, often because a disk is too full."
+        - alert: LonghornVolumeFaulted
+          expr: longhorn_volume_robustness == 3
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has no healthy copy"
+            description: "The volume can't be used until a replica is salvaged or restored from backup."
+        - alert: LonghornDiskUnavailable
+          expr: longhorn_disk_status == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn disk on {{ $labels.node }} is not {{ $labels.condition }}"
+            description: "Reason: {{ $labels.condition_reason }}. New replicas can't be placed there."
+    - name: argocd
+      rules:
+        - alert: ArgoCDAppOutOfSync
+          expr: argocd_app_info{sync_status!="Synced"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.sync_status }}"
+            description: "The cluster hasn't matched Git for 30 minutes."
+        - alert: ArgoCDAppUnhealthy
+          expr: argocd_app_info{health_status!="Healthy"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD app {{ $labels.name }} is {{ $labels.health_status }}"
+            description: "It has been unhealthy for 30 minutes."
+    - name: certificates
+      rules:
+        # Renewal starts 15 days before expiry, so under 10 means it's failing
+        - alert: CertificateExpiringSoon
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 10 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certificate {{ $labels.name }} expires in {{ $value | humanizeDuration }}"
+            description: "cert-manager should have renewed it already."
+        - alert: CertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="True"} == 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.name }} is not ready"
+            description: "Issuing or renewing it is failing."
+    - name: disks
+      rules:
+        - alert: DiskBadSectors
+          expr: smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"} > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disk {{ $labels.device }} has bad sectors"
+            description: "{{ $labels.attribute_name }} is {{ $value }}. Plan a replacement if it keeps rising."
