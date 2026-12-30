@@ -1,0 +1,33 @@
+---
+# =============================================================================
+# CSI Snapshot CRDs — ArgoCD Application
+# =============================================================================
+# Only the type definitions, no controller. Velero 1.16 lists VolumeSnapshots
+# whenever it deletes a backup, even with snapshots off, so without these
+# expired backups are never deleted.
+# Keep the version in step with Longhorn's csi-snapshotter image.
+# =============================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: snapshot-crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kubernetes-csi/external-snapshotter
+    targetRevision: v8.2.0
+    path: client/config/crd
+    directory:
+      include: "snapshot.storage.k8s.io_*.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

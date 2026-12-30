@@ -75,9 +75,10 @@ spec:
           defaultBackupTTL: 72h             # 3 days retention
 
         # ── Volume Snapshots ──────────────────────────────────────────────────
-        # Off: the CSI snapshot CRDs aren't installed, so every backup ended
-        # PartiallyFailed and expired ones could never be deleted. Longhorn's
-        # daily-backup job already backs up the volume data to MinIO.
+        # Off: there's no snapshot controller or class here, so every backup
+        # ended PartiallyFailed. Longhorn's daily-backup job already backs up
+        # the volume data to MinIO. Deleting old backups still needs the
+        # snapshot CRDs, see snapshot-crds-app.yaml.
         snapshotsEnabled: false
 
         # ── Scheduled Backups ─────────────────────────────────────────────────
