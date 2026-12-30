@@ -15,6 +15,9 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
+    # ArgoCD 3.x adds these for the chart's pre-delete hook; listed so root stays Synced.
+    - pre-delete-finalizer.argocd.argoproj.io
+    - pre-delete-finalizer.argocd.argoproj.io/cleanup
 spec:
   project: default
   source:
