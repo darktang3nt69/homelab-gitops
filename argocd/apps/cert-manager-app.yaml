@@ -73,7 +73,7 @@ spec:
               memory: 32Mi
             limits:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
 
         # enable prometheus metrics scraping
         prometheus:

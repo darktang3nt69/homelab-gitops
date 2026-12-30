@@ -15,7 +15,7 @@ metadata:
     gethomepage.dev/widget.version: "2"
     gethomepage.dev/widget.url: "http://kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80"
     gethomepage.dev/widget.username: "darktang3nt"
-    gethomepage.dev/widget.password: "7799504208aA@"
+    gethomepage.dev/widget.password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
 spec:
   parentRefs:
     - name: homelab-gateway
