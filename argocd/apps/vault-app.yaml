@@ -208,10 +208,10 @@ spec:
       kind: StatefulSet
       jsonPointers:
         - /status/terminatingReplicas
-        # ArgoCD's diff adds "creationTimestamp: null" to the data and audit
-        # volume templates; the API server never stores it
-        - /spec/volumeClaimTemplates/0/metadata/creationTimestamp
-        - /spec/volumeClaimTemplates/1/metadata/creationTimestamp
+        # ArgoCD's diff adds "creationTimestamp: null" in here after ignore
+        # rules run, so only ignoring the whole field works. Kubernetes doesn't
+        # allow changing it on an existing StatefulSet anyway.
+        - /spec/volumeClaimTemplates
   syncPolicy:
     automated:
       prune: true
