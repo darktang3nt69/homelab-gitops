@@ -208,6 +208,10 @@ spec:
       kind: StatefulSet
       jsonPointers:
         - /status/terminatingReplicas
+        # ArgoCD's diff adds "creationTimestamp: null" to the data and audit
+        # volume templates; the API server never stores it
+        - /spec/volumeClaimTemplates/0/metadata/creationTimestamp
+        - /spec/volumeClaimTemplates/1/metadata/creationTimestamp
   syncPolicy:
     automated:
       prune: true
