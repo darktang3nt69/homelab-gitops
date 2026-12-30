@@ -241,7 +241,7 @@ spec:
           extraHostVolumeMounts:
             - name: dbus
               hostPath: /run/dbus
-              mountPath: /run/dbus
+              mountPath: /var/run/dbus
               readOnly: true
 
         # ── kube-state-metrics ────────────────────────────────────────────────
