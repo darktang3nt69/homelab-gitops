@@ -23,7 +23,7 @@ spec:
   source:
     repoURL: https://charts.longhorn.io
     chart: longhorn
-    targetRevision: 1.10.5
+    targetRevision: 1.11.3
     helm:
       values: |
         defaultSettings:
