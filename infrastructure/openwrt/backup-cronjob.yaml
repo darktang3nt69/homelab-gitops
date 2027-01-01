@@ -26,7 +26,8 @@ spec:
   schedule: "17 3 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 0
+  # keep the last failed run so its logs can be read
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 2
