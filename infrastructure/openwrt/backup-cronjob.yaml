@@ -30,11 +30,17 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
-      # a wedged apk/ssh/upload step has no built-in timeout and, combined with
+      # a wedged ssh/upload step has no built-in timeout and, combined with
       # concurrencyPolicy: Forbid, can block every future run indefinitely —
       # seen 2026-08-30 (job ran 8h before being killed manually)
       activeDeadlineSeconds: 900
       template:
+        metadata:
+          labels:
+            # Kept out of the Istio ambient mesh: the mesh takes over a new pod's
+            # traffic a moment after it starts, which broke the SSH connection
+            # this job opens immediately.
+            istio.io/dataplane-mode: none
         spec:
           restartPolicy: Never
           nodeSelector:
@@ -45,7 +51,7 @@ spec:
               operator: Exists
           containers:
             - name: backup
-              image: alpine:3.20
+              image: buildpack-deps:trixie-scm@sha256:89616a31658cb4824ce7265ae639c9240d91662ac28a88538e644b5ae277e02f
               env:
                 - name: MINIO_ACCESS_KEY
                   valueFrom:
@@ -62,13 +68,9 @@ spec:
                 - -c
                 - |
                   set -e
-                  apk update >/dev/null
-                  apk add --no-cache openssh-client curl >/dev/null
-
                   mkdir -p ~/.ssh
                   cp /keys/id_ed25519 ~/.ssh/id_ed25519
                   chmod 600 ~/.ssh/id_ed25519
-                  ssh-keyscan -H 192.168.2.1 >> ~/.ssh/known_hosts 2>/dev/null
 
                   FNAME="openwrt-backup-$(date -u +%Y%m%d-%H%M%S).tar.gz"
                   SSH="ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no root@192.168.2.1"
@@ -79,8 +81,8 @@ spec:
                   $SSH "cat /tmp/$FNAME" > "/tmp/$FNAME"
                   $SSH "rm -f /tmp/$FNAME"
 
-                  # curl signs the S3 request itself, so no client is downloaded at
-                  # runtime (dl.min.io's mc link started returning HTTP 410).
+                  # The image ships ssh and curl, so nothing is downloaded at runtime.
+                  # curl signs the S3 request itself.
                   # -f makes an HTTP error fail the job.
                   curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" \
                     --user "$MINIO_ACCESS_KEY:$MINIO_SECRET_KEY" \
